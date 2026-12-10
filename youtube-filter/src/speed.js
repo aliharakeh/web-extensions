@@ -66,6 +66,7 @@
       const video = event.target;
       if (!isMainVideo(video)) return;
       loadedAt = performance.now();
+      ensureControls();
       if (settings.rememberSpeed) {
         applyRate(video, settings.savedSpeed);
       } else if (wanted !== null) {
@@ -130,8 +131,10 @@
   }
 
   function ensureControls() {
+    let added = false;
     for (const bar of document.querySelectorAll('#movie_player .ytp-right-controls')) {
       if (bar.querySelector(`:scope > .${CONTROL_CLASS}`)) continue;
+      added = true;
       const box = document.createElement('div');
       box.className = CONTROL_CLASS;
       box.append(
@@ -142,13 +145,15 @@
       );
       bar.prepend(box);
     }
-    updateControls();
+    if (added) updateControls();
   }
 
   function updateControls() {
+    const boxes = document.querySelectorAll(`.${CONTROL_CLASS}`);
+    if (!boxes.length) return;
     const video = getVideo();
     const rate = video?.playbackRate ?? 1;
-    for (const box of document.querySelectorAll(`.${CONTROL_CLASS}`)) {
+    for (const box of boxes) {
       box.querySelector('[data-ytf-speed="reset"]').textContent = ytfFormatSpeed(rate);
       box.querySelector('[data-ytf-speed="down"]').disabled = rate <= YTF_SPEED.min;
       box.querySelector('[data-ytf-speed="up"]').disabled = rate >= YTF_SPEED.max;
@@ -202,10 +207,10 @@
     document.addEventListener(type, onControlEvent, true);
   }
 
-  let ensureTimer = 0;
-  new MutationObserver(() => {
-    if (!ensureTimer) ensureTimer = setTimeout(() => ((ensureTimer = 0), ensureControls()), 300);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  // The player bar exists once a video loads; YouTube also fires this after every in-app navigation.
+  // Checking at these moments avoids watching the whole page for changes.
+  document.addEventListener('yt-navigate-finish', ensureControls);
+  document.addEventListener('playing', (event) => isMainVideo(event.target) && ensureControls(), true);
 
   // ---------------------------------------------------------------------------
   // Popup messages and settings

@@ -40,13 +40,18 @@ function ytfHasRule(list, rule) {
   return list.some((r) => ytfNormalize(r) === normalized);
 }
 
+// All content scripts share one storage read per page; each caller gets its own copy.
+let ytfSettingsRead = null;
 async function ytfLoadSettings() {
-  try {
-    return await chrome.storage.sync.get(YTF_DEFAULTS);
-  } catch (err) {
-    console.warn('[YouTube Filter] Could not load settings, using defaults.', err);
-    return { ...YTF_DEFAULTS };
-  }
+  ytfSettingsRead ??= (async () => {
+    try {
+      return await chrome.storage.sync.get(YTF_DEFAULTS);
+    } catch (err) {
+      console.warn('[YouTube Filter] Could not load settings, using defaults.', err);
+      return { ...YTF_DEFAULTS };
+    }
+  })();
+  return { ...(await ytfSettingsRead) };
 }
 
 function ytfNormalize(text) {

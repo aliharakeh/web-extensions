@@ -27,12 +27,22 @@ All settings live in the browser's synced extension storage. Nothing is sent any
 | File | Role |
 |---|---|
 | `src/shared.js` | Default settings, text normalization, keyword/regex compilation (used by the content scripts and the popup). |
-| `src/filter.js` | Watches the page for video cards, marks matching ones with `data-ytf-blocked`, and adds the per-card block button, its menu and the undo toast. |
-| `src/filter.css` | Hides marked cards and styles the block button. |
+| `src/filter.js` | Marks matching video cards with `data-ytf-blocked`, and shows the floating block button, its menu and the undo toast. |
+| `src/filter.css` | Hides marked cards. |
 | `src/autoplay-guard.js` | If the page loaded in a hidden tab, pauses any video that starts until the user first clicks or presses a key on the page. |
 | `src/speed.js`, `src/speed.css` | Speed control in the player bar; sets the video's playback rate, re-applies the remembered speed when a new video loads, and answers the popup's speed messages. |
 | `popup/` | Settings UI. |
 | `icons/`, `tools/make-icons.mjs` | Extension icons; regenerate with `node tools/make-icons.mjs` after editing the script. |
+
+## Page-load impact
+
+The extension is built to add as little work as possible to YouTube's page load:
+
+- With no blocked channels or words (or hiding turned off), the filter doesn't watch the page at all.
+- With rules, only cards that were just added or changed are checked, batched once per frame right before the page paints, so blocked cards never flash. Background tabs do no filtering work until you switch to them.
+- The block button is a single element created on your first hover over a video; nothing is added to YouTube's own cards.
+- The speed control loads after the page is ready and only looks for the player when a video starts or YouTube finishes navigating.
+- Settings are read from storage once per page.
 
 ## Known limitations
 

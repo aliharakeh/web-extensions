@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YouTube Filter",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Hide YouTube videos by channel or keyword, change playback speed in 0.25 steps, and stop background tabs from autoplaying.",
   "minimum_chrome_version": "123",
   "permissions": ["storage"],
@@ -22,9 +22,15 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["src/shared.js", "src/autoplay-guard.js", "src/filter.js", "src/speed.js"],
-      "css": ["src/filter.css", "src/speed.css"],
+      "js": ["src/shared.js", "src/autoplay-guard.js", "src/filter.js"],
+      "css": ["src/filter.css"],
       "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": ["src/speed.js"],
+      "css": ["src/speed.css"],
+      "run_at": "document_idle"
     }
   ]
 }

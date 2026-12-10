@@ -1,5 +1,12 @@
 // Hides YouTube video cards whose channel or text matches the user's block lists,
-// and adds a small "block" button to each card for blocking its channel in one click.
+// and shows a floating "block" button over the hovered card to block its channel.
+//
+// Built to stay out of the way of page load:
+// - With no rules (or hiding turned off), nothing watches the page at all.
+// - With rules, only cards that were added or changed are checked, once per frame,
+//   right before paint (so blocked cards never flash). Hidden tabs do no work until shown.
+// - The block button is a single element, created on the first hover over a card.
+//   Nothing is inserted into YouTube's own cards.
 
 (() => {
   // Every kind of video card YouTube renders (home, search, sidebar, channel pages, Shorts).
@@ -13,17 +20,15 @@
     'ytm-shorts-lockup-view-model',
     'ytm-shorts-lockup-view-model-v2',
   ].join(',');
+  // YouTube's hover preview player sits on top of the card; hovering it still counts as the card.
+  const PREVIEW_SELECTOR = 'ytd-video-preview, #video-preview';
   const BLOCKED_ATTR = 'data-ytf-blocked';
-  const CARD_ATTR = 'data-ytf-card';
-  const BUTTON_CLASS = 'ytf-block-btn';
-  const SCAN_INTERVAL_MS = 150;
 
   let settings = { ...YTF_DEFAULTS };
   let rules = { keywords: [], names: new Set(), handles: new Set() };
   let filtering = false;
   let generation = 0; // bumped whenever rules change, invalidates the per-card cache
   const cache = new WeakMap(); // card -> { generation, text }
-  let scanTimer = 0;
 
   // ---------------------------------------------------------------------------
   // Rules and matching
@@ -107,67 +112,122 @@
     return false;
   }
 
-  // ---------------------------------------------------------------------------
-  // Block button on each card
-
-  function createBlockIcon() {
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    const circle = document.createElementNS(ns, 'circle');
-    circle.setAttribute('cx', '12');
-    circle.setAttribute('cy', '12');
-    circle.setAttribute('r', '8.5');
-    const line = document.createElementNS(ns, 'line');
-    line.setAttribute('x1', '6');
-    line.setAttribute('y1', '18');
-    line.setAttribute('x2', '18');
-    line.setAttribute('y2', '6');
-    svg.append(circle, line);
-    return svg;
+  /** Some cards wrap other cards (e.g. a home grid item around a lockup); use the outermost. */
+  function outermostCard(el) {
+    let card = el.closest(CARD_SELECTOR);
+    if (!card) return null;
+    for (let up = card.parentElement?.closest(CARD_SELECTOR); up; up = up.parentElement?.closest(CARD_SELECTOR)) {
+      card = up;
+    }
+    return card;
   }
 
-  function ensureButton(card) {
-    if (card.querySelector(`:scope > .${BUTTON_CLASS}`)) return;
-    card.setAttribute(CARD_ATTR, '');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = BUTTON_CLASS;
-    button.title = 'Block this channel';
-    button.setAttribute('aria-label', 'Block this channel');
-    button.append(createBlockIcon());
-    card.append(button);
-  }
-
-  function removeButtons() {
-    for (const button of document.querySelectorAll(`.${BUTTON_CLASS}`)) button.remove();
-    for (const card of document.querySelectorAll(`[${CARD_ATTR}]`)) card.removeAttribute(CARD_ATTR);
-  }
-
-  // One listener for all buttons. Capture phase so YouTube's own handlers never see the click.
-  function onButtonEvent(event) {
-    const button = event.target instanceof Element && event.target.closest(`.${BUTTON_CLASS}`);
-    if (!button) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.type === 'click') ui.openMenu(button, button.parentElement);
-  }
-  for (const type of ['click', 'mousedown', 'pointerdown', 'mouseup']) {
-    document.addEventListener(type, onButtonEvent, true);
+  function checkCard(card) {
+    // YouTube recycles card elements for new videos, so re-check whenever the text changes.
+    const text = card.textContent;
+    const cached = cache.get(card);
+    if (cached && cached.generation === generation && cached.text === text) return;
+    cache.set(card, { generation, text });
+    const blocked = isBlocked(card, text);
+    if (blocked !== card.hasAttribute(BLOCKED_ATTR)) card.toggleAttribute(BLOCKED_ATTR, blocked);
   }
 
   // ---------------------------------------------------------------------------
-  // Menu and toast, rendered in a shadow root so YouTube's CSS can't affect them
+  // Watching the page (only while there is something to filter)
+
+  const addedNodes = new Set(); // check the node and everything inside it
+  const changedNodes = new Set(); // check the card the node belongs to
+  let frame = 0;
+
+  function onMutations(records) {
+    for (const record of records) {
+      if (record.type === 'childList') {
+        for (const node of record.addedNodes) if (node.nodeType === 1) addedNodes.add(node);
+        changedNodes.add(record.target);
+      } else if (record.target.parentElement) {
+        changedNodes.add(record.target.parentElement);
+      }
+    }
+    frame ||= requestAnimationFrame(processPending);
+  }
+
+  function processPending() {
+    frame = 0;
+    const cards = new Set();
+    for (const node of addedNodes) {
+      if (!node.isConnected) continue;
+      const card = outermostCard(node);
+      if (card) cards.add(card);
+      // Cards inside a newly added container (e.g. a grid section).
+      if (!card) for (const inner of node.querySelectorAll(CARD_SELECTOR)) cards.add(outermostCard(inner));
+    }
+    for (const node of changedNodes) {
+      if (!node.isConnected || node === document.documentElement || node === document.body) continue;
+      const card = outermostCard(node);
+      if (card) cards.add(card);
+    }
+    addedNodes.clear();
+    changedNodes.clear();
+    for (const card of cards) checkCard(card);
+  }
+
+  const observer = new MutationObserver(onMutations);
+  let observing = false;
+
+  function fullScan() {
+    const cards = new Set();
+    for (const card of document.querySelectorAll(CARD_SELECTOR)) cards.add(outermostCard(card));
+    for (const card of cards) checkCard(card);
+  }
+
+  function applySettings() {
+    compileRules();
+    if (filtering) {
+      if (!observing) {
+        observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+        observing = true;
+      }
+      fullScan();
+    } else {
+      if (observing) {
+        observer.disconnect();
+        observing = false;
+        addedNodes.clear();
+        changedNodes.clear();
+      }
+      for (const el of document.querySelectorAll(`[${BLOCKED_ATTR}]`)) el.removeAttribute(BLOCKED_ATTR);
+    }
+    if (!settings.showBlockButton) ui.hideButton();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Floating block button, menu and toast, in a shadow root so YouTube's CSS can't reach them
 
   const ui = (() => {
-    let host, menu, menuText, menuButton, toast, toastText, toastUndo;
+    let host, button, menu, menuButton, toast, toastText, toastUndo;
     let toastTimer = 0;
+    let hoveredCard = null; // card the button is shown for
+    let menuCard = null; // card the open menu is for
     let pending = null; // { rule } for the open menu
     let lastBlocked = null;
 
     const STYLE = `
       :host { all: initial; }
+      .block-btn {
+        position: fixed; left: 0; top: 0; z-index: 2147483000;
+        display: grid; place-items: center;
+        width: 26px; height: 26px; padding: 0;
+        border: 0; border-radius: 50%;
+        background: rgb(15 15 15 / 0.75); color: #fff;
+        cursor: pointer;
+      }
+      .block-btn[hidden] { display: none; }
+      .block-btn:hover { background: #cc0000; }
+      .block-btn:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 1px; }
+      .block-btn svg {
+        width: 16px; height: 16px; fill: none; stroke: currentColor;
+        stroke-width: 2.4; stroke-linecap: round; pointer-events: none;
+      }
       .menu {
         position: fixed; inset: auto; margin: 0;
         min-width: 200px; max-width: 300px; padding: 6px;
@@ -200,9 +260,28 @@
         background: transparent; color: #3ea6ff; font: inherit; font-weight: 500; cursor: pointer;
       }
       .toast button:hover { background: rgb(255 255 255 / 0.1); }
+      .toast button[hidden] { display: none; }
       * { --bg: #fff; --fg: #0f0f0f; --muted: #606060; --hover: rgb(0 0 0 / 0.08); }
       :host([dark]) * { --bg: #282828; --fg: #f1f1f1; --muted: #aaa; --hover: rgb(255 255 255 / 0.1); }
     `;
+
+    function blockIcon() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const circle = document.createElementNS(ns, 'circle');
+      circle.setAttribute('cx', '12');
+      circle.setAttribute('cy', '12');
+      circle.setAttribute('r', '8.5');
+      const line = document.createElementNS(ns, 'line');
+      line.setAttribute('x1', '6');
+      line.setAttribute('y1', '18');
+      line.setAttribute('x2', '18');
+      line.setAttribute('y2', '6');
+      svg.append(circle, line);
+      return svg;
+    }
 
     function build() {
       if (host?.isConnected) return;
@@ -211,13 +290,22 @@
       const style = document.createElement('style');
       style.textContent = STYLE;
 
+      button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'block-btn';
+      button.hidden = true;
+      button.title = 'Block this channel';
+      button.setAttribute('aria-label', 'Block this channel');
+      button.append(blockIcon());
+      button.addEventListener('click', () => hoveredCard && openMenu(hoveredCard));
+
       menu = document.createElement('div');
       menu.className = 'menu';
       menu.popover = 'auto';
       menu.setAttribute('role', 'menu');
-      menuText = document.createElement('div');
-      menuText.className = 'label';
-      menuText.textContent = 'YouTube Filter';
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = 'YouTube Filter';
       menuButton = document.createElement('button');
       menuButton.type = 'button';
       menuButton.setAttribute('role', 'menuitem');
@@ -225,7 +313,10 @@
         menu.hidePopover();
         if (pending) blockChannel(pending.rule);
       });
-      menu.append(menuText, menuButton);
+      menu.append(label, menuButton);
+      menu.addEventListener('toggle', (event) => {
+        if (event.newState === 'closed') menuCard = null;
+      });
 
       toast = document.createElement('div');
       toast.className = 'toast';
@@ -238,22 +329,61 @@
       toastUndo.addEventListener('click', undo);
       toast.append(toastText, toastUndo);
 
-      root.append(style, menu, toast);
+      root.append(style, button, menu, toast);
       document.documentElement.append(host);
-      // Close the menu when the page scrolls, since it's positioned to the button.
-      window.addEventListener('scroll', () => menu.matches(':popover-open') && menu.hidePopover(), {
-        capture: true,
-        passive: true,
-      });
     }
 
-    function openMenu(button, card) {
+    // --- Hover tracking: one passive listener, no work until a card is hovered ---
+
+    function showButtonFor(card) {
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return hideButton();
       build();
+      hoveredCard = card;
+      // Bottom-right corner of the card, away from the thumbnail's preview and YouTube's buttons.
+      button.style.translate = `${Math.round(rect.right - 30)}px ${Math.round(rect.bottom - 30)}px`;
+      button.hidden = false;
+    }
+
+    function hideButton() {
+      hoveredCard = null;
+      if (button) button.hidden = true;
+    }
+
+    document.addEventListener(
+      'pointerover',
+      (event) => {
+        if (!settings.showBlockButton || event.pointerType === 'touch') return;
+        const target = event.target;
+        if (target === host || !(target instanceof Element)) return; // over our own button
+        if (hoveredCard && target.closest(PREVIEW_SELECTOR)) return;
+        const card = outermostCard(target);
+        if (card === hoveredCard) return;
+        if (card) showButtonFor(card);
+        else hideButton();
+      },
+      { passive: true }
+    );
+
+    // Cards move when the page scrolls; hide until the pointer moves onto a card again.
+    window.addEventListener(
+      'scroll',
+      () => {
+        if (hoveredCard) hideButton();
+        if (menuCard && menu.matches(':popover-open')) menu.hidePopover();
+      },
+      { capture: true, passive: true }
+    );
+
+    // --- Menu and toast ---
+
+    function openMenu(card) {
       host.toggleAttribute('dark', document.documentElement.hasAttribute('dark'));
       const { displayName, handles } = channelInfo(card);
       // Prefer the display name: it shows on every kind of card, the @handle doesn't.
       const rule = displayName || [...handles][0] || '';
       pending = rule ? { rule } : null;
+      menuCard = card;
       menuButton.disabled = !rule;
       menuButton.textContent = rule ? `Block channel "${rule}"` : 'Channel not found on this card';
       menuButton.title = menuButton.textContent;
@@ -279,6 +409,7 @@
     }
 
     async function blockChannel(rule) {
+      hideButton();
       try {
         let added = false;
         await ytfUpdateList('blockedChannels', (list) => {
@@ -309,55 +440,11 @@
       }
     }
 
-    return { openMenu };
+    return { hideButton };
   })();
 
   // ---------------------------------------------------------------------------
-  // Scanning
-
-  function unblockAll() {
-    for (const el of document.querySelectorAll(`[${BLOCKED_ATTR}]`)) {
-      el.removeAttribute(BLOCKED_ATTR);
-    }
-  }
-
-  function isEnabled() {
-    return filtering || settings.showBlockButton;
-  }
-
-  function scan() {
-    scanTimer = 0;
-    if (!isEnabled()) return;
-    for (const card of document.querySelectorAll(CARD_SELECTOR)) {
-      // Some cards wrap other cards (e.g. a home grid item around a lockup); use the outermost.
-      if (card.parentElement?.closest(CARD_SELECTOR)) continue;
-      if (settings.showBlockButton) ensureButton(card);
-      if (!filtering) continue;
-      // YouTube recycles card elements for new videos, so re-check whenever the text changes.
-      const text = card.textContent;
-      const cached = cache.get(card);
-      if (cached && cached.generation === generation && cached.text === text) continue;
-      cache.set(card, { generation, text });
-      card.toggleAttribute(BLOCKED_ATTR, isBlocked(card, text));
-    }
-  }
-
-  function scheduleScan() {
-    if (isEnabled() && !scanTimer) scanTimer = setTimeout(scan, SCAN_INTERVAL_MS);
-  }
-
-  function applySettings() {
-    compileRules();
-    if (!filtering) unblockAll();
-    if (!settings.showBlockButton) removeButtons();
-    scan();
-  }
-
-  new MutationObserver(scheduleScan).observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
+  // Settings
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync') return;
