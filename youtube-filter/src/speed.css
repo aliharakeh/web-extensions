@@ -1,0 +1,82 @@
+/* Speed control in the YouTube player bar: [−] 1.25× [+] [pin] */
+.ytf-speed {
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+  vertical-align: top;
+  margin-right: 4px;
+}
+
+.ytf-speed button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  height: 32px;
+  min-width: 28px;
+  padding: 0 4px;
+  border-radius: 16px;
+  color: #fff;
+  font: 500 13px/1 Roboto, Arial, sans-serif;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.5);
+  cursor: pointer;
+  opacity: 0.9;
+}
+
+.ytf-speed button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.15);
+  opacity: 1;
+}
+
+.ytf-speed button:focus-visible {
+  outline: 2px solid #3ea6ff;
+}
+
+.ytf-speed button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ytf-speed .ytf-speed-reset {
+  min-width: 46px;
+}
+
+.ytf-speed svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.5));
+  pointer-events: none;
+}
+
+.ytf-speed .ytf-speed-pin svg {
+  transform: rotate(35deg);
+  opacity: 0.6;
+}
+
+.ytf-speed .ytf-speed-pin[aria-pressed='true'] {
+  color: #3ea6ff;
+}
+
+.ytf-speed .ytf-speed-pin[aria-pressed='true'] svg {
+  opacity: 1;
+}
+
+/* Short message over the player after a change */
+.ytf-speed-flash {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  z-index: 70;
+  translate: -50% 0;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fff;
+  font: 500 15px/1.2 Roboto, Arial, sans-serif;
+  pointer-events: none;
+}
+
+.ytf-speed-flash[hidden] {
+  display: none;
+}

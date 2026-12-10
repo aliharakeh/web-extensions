@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YouTube Filter</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>YouTube Filter</h1>
+    </header>
+
+    <main>
+      <section class="speed" aria-labelledby="speed-title">
+        <h2 id="speed-title">Playback speed</h2>
+        <div class="speed-row">
+          <button type="button" id="speedDown" aria-label="Slower (−0.25)">−</button>
+          <output id="speedValue" aria-live="polite">1×</output>
+          <button type="button" id="speedUp" aria-label="Faster (+0.25)">+</button>
+          <button type="button" id="speedReset" class="secondary">Reset</button>
+        </div>
+        <p class="hint" id="speedHint"></p>
+        <label class="toggle-row">
+          <span>
+            <strong>Remember for all future videos</strong>
+            <small>Off: the speed applies to the current video only.</small>
+          </span>
+          <input type="checkbox" id="rememberSpeed" role="switch" />
+        </label>
+      </section>
+
+      <section class="toggles" aria-label="Options">
+        <label class="toggle-row">
+          <span>
+            <strong>Hide blocked videos</strong>
+            <small>Hide cards that match the lists below.</small>
+          </span>
+          <input type="checkbox" id="filterEnabled" role="switch" />
+        </label>
+        <label class="toggle-row">
+          <span>
+            <strong>No autoplay in background tabs</strong>
+            <small>Videos opened in a tab you're not looking at start paused. Once you click or press a key on the page, playback works normally.</small>
+          </span>
+          <input type="checkbox" id="pauseBackgroundAutoplay" role="switch" />
+        </label>
+        <label class="toggle-row">
+          <span>
+            <strong>Block button on videos</strong>
+            <small>Show a small button on each video (on hover) to block its channel.</small>
+          </span>
+          <input type="checkbox" id="showBlockButton" role="switch" />
+        </label>
+      </section>
+
+      <section class="rule-list" data-key="blockedChannels">
+        <h2>Blocked channels <span class="count"></span></h2>
+        <form class="add-form">
+          <input type="text" name="rule" placeholder="Channel name or @handle" aria-label="Channel to block" autocomplete="off" required />
+          <button type="submit">Block</button>
+        </form>
+        <p class="hint">Exact name (any letter case), or the @handle from the channel URL.</p>
+        <ul class="items"></ul>
+      </section>
+
+      <section class="rule-list" data-key="blockedKeywords">
+        <h2>Blocked words <span class="count"></span></h2>
+        <form class="add-form">
+          <input type="text" name="rule" placeholder="Word, phrase or /regex/" aria-label="Word to block" autocomplete="off" required />
+          <button type="submit">Block</button>
+        </form>
+        <p class="hint">Matches whole words in the title and other card text. Write <code>/pattern/</code> for a regular expression.</p>
+        <ul class="items"></ul>
+      </section>
+
+      <p id="status" role="status"></p>
+    </main>
+
+    <script src="../src/shared.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

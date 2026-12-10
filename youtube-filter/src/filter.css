@@ -1,0 +1,51 @@
+[data-ytf-blocked] {
+  display: none !important;
+}
+
+/* Block button: bottom-right of each card, away from the thumbnail's hover preview
+   and YouTube's own buttons. Shown when the card is hovered or the button is focused. */
+[data-ytf-card] {
+  position: relative !important;
+}
+
+.ytf-block-btn {
+  all: initial;
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: rgb(15 15 15 / 0.75);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s, background-color 0.12s;
+}
+
+[data-ytf-card]:hover > .ytf-block-btn,
+.ytf-block-btn:focus-visible {
+  opacity: 1;
+}
+
+.ytf-block-btn:hover {
+  background: #cc0000;
+}
+
+.ytf-block-btn:focus-visible {
+  outline: 2px solid #3ea6ff;
+  outline-offset: 1px;
+}
+
+.ytf-block-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  pointer-events: none;
+}
