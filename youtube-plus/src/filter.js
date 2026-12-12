@@ -40,7 +40,7 @@
         const regex = ytfCompileKeyword(rule);
         if (regex) keywords.push(regex);
       } catch (err) {
-        console.warn(`[YouTube Filter] Ignoring invalid keyword rule ${rule}`, err);
+        console.warn(`[YouTube Plus] Ignoring invalid keyword rule ${rule}`, err);
       }
     }
     const names = new Set();
@@ -305,7 +305,7 @@
       menu.setAttribute('role', 'menu');
       const label = document.createElement('div');
       label.className = 'label';
-      label.textContent = 'YouTube Filter';
+      label.textContent = 'YouTube Plus';
       menuButton = document.createElement('button');
       menuButton.type = 'button';
       menuButton.setAttribute('role', 'menuitem');

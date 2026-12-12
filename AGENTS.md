@@ -9,7 +9,7 @@ This repository holds a collection of browser extensions.
 ```
 web-extensions/
 ├── AGENTS.md
-├── youtube-filter/        # one extension
+├── youtube-plus/        # one extension
 │   ├── manifest.json
 │   ├── README.md
 │   └── ...
@@ -27,7 +27,7 @@ Rules:
 
 | Folder | What it does |
 |---|---|
-| `youtube-filter/` | Hides YouTube video cards by channel or keyword, adds 0.25-step playback speed control, and keeps videos opened in background tabs from autoplaying. |
+| `youtube-plus/` | Hides YouTube video cards by channel or keyword, adds 0.25-step playback speed control, and keeps videos opened in background tabs from autoplaying. |
 
 Update this table when adding an extension.
 
@@ -46,5 +46,5 @@ Update this table when adding an extension.
 
 1. Open `chrome://extensions` (Chrome) or `brave://extensions` (Brave).
 2. Enable **Developer mode**.
-3. **Load unpacked** → select the extension's folder (e.g. `youtube-filter/`).
+3. **Load unpacked** → select the extension's folder (e.g. `youtube-plus/`).
 4. After editing files, press the reload icon on the extension card and reload the target page.

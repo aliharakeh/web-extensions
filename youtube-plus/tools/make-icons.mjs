@@ -1,8 +1,8 @@
 // Generates the extension icons (icons/icon-{16,32,48,128}.png) with no dependencies.
 // Run from the extension folder:  node tools/make-icons.mjs
 //
-// Design: YouTube-red rounded square, white play triangle, and a white "block" sign
-// (ring + diagonal slash) over it. Each shape is a signed-distance function; every pixel
+// Design: red play button (wide rounded rectangle, white triangle) with a small
+// white "block" badge in the corner at 48px and up so it stays distinct. Each shape is a signed-distance function; every pixel
 // is supersampled for smooth edges.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -49,14 +49,17 @@ function triangle(x, y, pts) {
 
 // --- Icon -----------------------------------------------------------------------------
 
-function shade(x, y, size) {
-  // Thicker strokes at small sizes so the sign stays readable.
-  const small = size <= 16;
-  const stroke = small ? 0.12 : size <= 32 ? 0.1 : 0.085;
-  const c = 0.5;
-  const r = small ? 0.3 : 0.31;
-  const k = r / Math.SQRT2;
+function wideRect(x, y, halfW, halfH, radius) {
+  const qx = Math.abs(x - 0.5) - (halfW - radius);
+  const qy = Math.abs(y - 0.5) - (halfH - radius);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
+}
 
+function circle(x, y, cx, cy, r) {
+  return Math.hypot(x - cx, y - cy) - r;
+}
+
+function shade(x, y, size) {
   let color = null;
   let alpha = 0;
   const layer = (d, rgb) => {
@@ -66,14 +69,17 @@ function shade(x, y, size) {
     }
   };
 
-  layer(roundedRect(x, y, 0.03, 0.22), RED);
-  if (!small) {
-    // Play triangle, then a red gap around the slash so it reads as crossing over it.
-    layer(triangle(x, y, [[0.66, 0.5], [0.41, 0.645], [0.41, 0.355]]), WHITE);
-    layer(segment(x, y, c - k, c + k, c + k, c - k, stroke * 1.7), RED);
+  layer(wideRect(x, y, 0.48, 0.34, 0.11), RED);
+  layer(triangle(x, y, [[0.66, 0.5], [0.4, 0.65], [0.4, 0.35]]), WHITE);
+
+  if (size >= 48) {
+    // Block badge, bottom right: red disc with white ring and slash, white outline.
+    const cx = 0.79, cy = 0.79, r = 0.17, k = 0.085 / Math.SQRT2;
+    layer(circle(x, y, cx, cy, r + 0.035), WHITE);
+    layer(circle(x, y, cx, cy, r), RED);
+    layer(ring(x, y, cx, cy, 0.105, 0.04), WHITE);
+    layer(segment(x, y, cx - k, cy + k, cx + k, cy - k, 0.04), WHITE);
   }
-  layer(ring(x, y, c, c, r, stroke), WHITE);
-  layer(segment(x, y, c - k, c + k, c + k, c - k, stroke), WHITE);
   return { color, alpha };
 }
 

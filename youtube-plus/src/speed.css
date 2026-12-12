@@ -1,4 +1,4 @@
-/* Speed control in the YouTube player bar: [−] 1.25× [+] [pin] */
+/* Controls in the YouTube player bar: [−] 1.25× [+] [pin] [⟲10] [10⟳] */
 .ytf-speed {
   display: inline-flex;
   align-items: center;
@@ -47,6 +47,16 @@
   fill: currentColor;
   filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.5));
   pointer-events: none;
+}
+
+.ytf-speed .ytf-speed-back svg,
+.ytf-speed .ytf-speed-fwd svg {
+  width: 24px;
+  height: 24px;
+}
+
+.ytf-speed .ytf-speed-back {
+  margin-left: 6px;
 }
 
 .ytf-speed .ytf-speed-pin svg {

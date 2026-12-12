@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Filter",
-  "version": "0.3.1",
+  "name": "YouTube Plus",
+  "version": "0.5.0",
   "description": "Hide YouTube videos by channel or keyword, change playback speed in 0.25 steps, and stop background tabs from autoplaying.",
   "minimum_chrome_version": "123",
   "permissions": ["storage"],
@@ -12,7 +12,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "YouTube Filter",
+    "default_title": "YouTube Plus",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"

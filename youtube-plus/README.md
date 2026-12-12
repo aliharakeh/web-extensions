@@ -1,4 +1,4 @@
-# YouTube Filter
+# YouTube Plus
 
 A Manifest V3 extension for Chrome and Brave that cleans up YouTube.
 
@@ -8,6 +8,7 @@ A Manifest V3 extension for Chrome and Brave that cleans up YouTube.
 - **Block words.** Hide cards whose title or other card text (channel, badges, description snippet) contains a word or phrase. Plain entries match whole words: `ai` hides "New AI model" but not "said". Write `/pattern/` for a regular expression; matching is always case-insensitive.
 - **Block from the video card.** Hover any video and click the small round block button in its bottom-right corner, then **Block channel "…"**. A toast confirms it and offers **Undo**. The button can be turned off in the popup.
 - Applies to the home feed, search results, the watch-page sidebar, channel pages, subscriptions and Shorts shelves. Changes apply right away, without reloading the page.
+- **Skip 10 seconds back / forward** with the ⟲10 / 10⟳ buttons in the player bar.
 - **Playback speed in 0.25 steps** (0.25× to 4×), from a `− 1.25× +` control in the player bar or from the popup. Click the speed value to reset to 1×.
   - **Pin off (default):** the speed applies to the current video only; the next one starts at 1×.
   - **Pin on** ("Remember for all future videos" in the popup): the current speed is saved and every video you open afterwards starts at it, in all tabs. Changing the speed while pinned updates the saved speed.
@@ -19,7 +20,7 @@ All settings live in the browser's synced extension storage. Nothing is sent any
 
 1. Go to `chrome://extensions` (Chrome) or `brave://extensions` (Brave).
 2. Turn on **Developer mode**.
-3. Click **Load unpacked** and select this `youtube-filter/` folder.
+3. Click **Load unpacked** and select this `youtube-plus/` folder.
 4. Pin the extension and open its popup to add channels and words.
 
 ## How it works

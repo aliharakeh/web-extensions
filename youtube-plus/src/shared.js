@@ -47,7 +47,7 @@ async function ytfLoadSettings() {
     try {
       return await chrome.storage.sync.get(YTF_DEFAULTS);
     } catch (err) {
-      console.warn('[YouTube Filter] Could not load settings, using defaults.', err);
+      console.warn('[YouTube Plus] Could not load settings, using defaults.', err);
       return { ...YTF_DEFAULTS };
     }
   })();
